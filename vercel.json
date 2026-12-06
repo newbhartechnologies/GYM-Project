@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "outputDirectory": "dist",
+  "functions": { "api/demo-proxy.js": { "maxDuration": 30 } },
+  "routes": [
+    { "src": "/api/demo/(.*)", "dest": "/api/demo-proxy?demo_path=$1" },
+    { "handle": "filesystem" },
+    { "src": "/(?!api/).*", "dest": "/index.html" }
+  ]
+}

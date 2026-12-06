@@ -29,7 +29,7 @@ async function request<T>(endpoint:string,values?:Record<string,unknown>,signal?
   })
   if(response.status===204) return undefined as T
   const data=await response.json().catch(()=>null)
-  if(!response.ok || !data) throw Object.assign(new Error(data?.message??'The demo service is unavailable.'),{status:response.status})
+  if(!response.ok || !data) throw Object.assign(new Error(data?.message??'The demo API is unreachable on this deployment.'),{status:response.status})
   return data as T
 }
 export function DemoLogin() {
