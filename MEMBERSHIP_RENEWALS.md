@@ -1,0 +1,23 @@
+# Membership expiry, renewals and demo access
+
+## Membership Renewals
+
+Owners, managers and authorized receptionists can inspect membership validity and financial balances separately, filter the expiry list, process renewals, and export the recorded timeline. The current gym timezone is used throughout. Transformation Fitness & Gym defaults to Asia/Kolkata.
+
+A renewal uses the selected plan’s stored duration in days. The expiry is inclusive. Early renewals default to the day after the last booked term. Expired memberships default to today and staff can choose a later date. Discount, payment and renewal are committed together. A repeated request ID returns the original renewal, while a repeated noncash transaction reference cannot create another payment. Existing terms are preserved. Printable renewal receipts show payment and balance at renewal.
+
+Managers use the established operational permission level for renewal, reception and payments. Owner profit reports and settings remain owner-only. A manager account is created through the owner’s staff invitation flow.
+
+The existing hourly reminder Worker uses the updated database function. Defaults are seven, three and one day before expiry, expiry day and three days after expiry. The owner configures offsets and the manual WhatsApp template in gym settings. The database honors renewal-reminder opt-outs, deduplicates each membership and offset, cancels obsolete reminders, and tracks read state per viewer. Manual WhatsApp opens a draft with the configured template. The operator reviews and sends it in WhatsApp. Automatic WhatsApp delivery and provider delivery receipts require a separately authorized integration.
+
+Expired membership check-in is blocked by default. The owner can change the policy. Staff can use the manual check-in form to authorize an exception with a reason. The exception is recorded with the visit. The shared attendance transaction retains the daily uniqueness rule and respects suspensions, freezes and closures.
+
+## Demo environment
+
+Open `/demo` or use Explore Demo on the sign-in page. The five role launches use a server-issued, role-bound cookie. Each visitor receives a disposable embedded PostgreSQL database built from the same migrations. Switching role or gym rotates the cookie. Reset restores the seed and Exit discards the visitor database. Sessions expire after 20 minutes of inactivity or two hours. Demo traffic never uses the live Supabase client, production storage, or external delivery services. Members can simulate a reception QR through the shared attendance transaction.
+
+Local development and built Vite preview include the demo backend. For hosted use, start the separate Node service with `npm run demo:server`, set `DEMO_PUBLIC_ORIGIN` to the exact HTTPS application origin, and proxy `/api/demo/*` to the service on that same origin. Run the service without production Supabase or messaging credentials. The service is in memory, so use a single instance or route each session to the originating instance. Static hosting alone cannot run the demo backend.
+
+## Migration and launch
+
+Apply `202612060015_membership_renewals.sql` and `202612060016_membership_attendance.sql` in order on staging before deploying the new frontend. Confirm the reminder Worker’s scheduled execution and verify consent and phone formatting before using WhatsApp messaging. Online card and bank transfers are staff-recorded payment methods. This change does not add a gateway, move money, apply migrations to production, or configure WhatsApp Cloud API.

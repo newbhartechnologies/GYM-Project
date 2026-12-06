@@ -1,0 +1,6 @@
+.renewal-badge{display:inline-block;padding:.25rem .55rem;border-radius:5px;background:#252525;color:#ddd}
+.renewal-badge.live{color:#86efac;background:#173523}
+.renewal-badge.upcoming{color:#fde68a;background:#3c2d12}
+.renewal-badge.late{color:#fca5a5;background:#431d20}
+.renewal-dialog{width:min(580px,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto}
+.renewal-dialog form.form{display:grid;justify-content:stretch}

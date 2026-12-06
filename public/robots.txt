@@ -1,0 +1,13 @@
+User-agent: *
+Disallow: /owner
+Disallow: /admin
+Disallow: /platform-admin
+Disallow: /member
+Disallow: /trainer
+Disallow: /reception
+Disallow: /super-admin
+Disallow: /join/
+Disallow: /demo
+Disallow: /workspace
+Disallow: /onboarding
+Disallow: /reset-password
