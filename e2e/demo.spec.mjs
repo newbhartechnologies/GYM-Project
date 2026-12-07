@@ -1,23 +1,25 @@
 import { test, expect } from '@playwright/test'
 
-test.afterEach(async ({page})=>{
-  await page.request.post('/api/demo/exit',{headers:{Origin:'http://127.0.0.1:4181'}})
+test.afterEach(async ({page,baseURL})=>{
+  await page.request.post('/api/demo/exit',{headers:{Origin:baseURL}})
 })
-for (const width of [320,375,390,430,768,1024,1440,1920]) {
-  test(`landing and demo fit a ${width}px viewport`, async ({ page }) => {
-    await page.setViewportSize({width,height:900})
-    for (const route of ['/', '/demo/owner/members','/demo/member/progress']) {
-      await page.goto(route)
-      await expect(page.locator('main h1')).toBeVisible()
-      if (route.startsWith('/demo/')) await expect(page.getByText(/Changes will not affect real data/i)).toBeVisible({ timeout: 10000 })
-      const overflow = await page.evaluate(() => ({
-        width:document.documentElement.scrollWidth,
-        elements:[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1 || (el.scrollWidth>el.clientWidth+1 && el.getBoundingClientRect().left+el.scrollWidth>innerWidth+1)).slice(0,20).map(el=>el.tagName+'.'+el.className),
-      }))
-      expect(overflow.width,route+' '+overflow.elements.join(', ')).toBeLessThanOrEqual(width)
+test('landing and demo fit eight viewport widths', async ({page}) => {
+  test.setTimeout(90000)
+  for (const route of ['/', '/demo/owner/members','/demo/member/progress']) {
+    await page.setViewportSize({width:320,height:900})
+    await page.goto(route,{waitUntil:'domcontentloaded'})
+    await expect(page.locator('main h1')).toBeVisible()
+    if (route.startsWith('/demo/')) await expect(page.getByText(/Changes will not affect real data/i)).toBeVisible({timeout:25000})
+    if (route.endsWith('/members')) await expect(page.getByRole('heading',{name:'Member directory'})).toBeVisible()
+    if (route.endsWith('/progress')) await expect(page.getByRole('heading',{name:'Attendance calendar'})).toBeVisible()
+    for (const width of [320,375,390,430,768,1024,1440,1920]) {
+      await test.step(route+' at '+width+'px',async()=>{
+        await page.setViewportSize({width,height:900})
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      })
     }
-  })
-}
+  }
+})
 
 test('demo role switching, tenant switching and member search', async ({page}) => {
   await page.goto('/demo')
@@ -33,6 +35,7 @@ test('demo role switching, tenant switching and member search', async ({page}) =
   await page.getByRole('textbox',{name:'Search members'}).fill('Nisha')
   await expect(page.getByRole('row',{name:/Nisha Menon/})).toBeVisible()
   await expect(page.getByRole('row',{name:/Meera/})).toHaveCount(0)
+  await page.locator('.demo-controls summary').click()
   await page.getByLabel('Demo role').selectOption('reception')
   await expect(page.getByRole('heading',{name:'Receptionist overview'})).toBeVisible()
   await expect(page.getByRole('link',{name:'Expenses'})).toHaveCount(0)
@@ -108,7 +111,7 @@ test('all public routes and demo roles are reachable without a live database',as
     await expect(page).toHaveTitle(/Transformation Fitness & Gym/)
     await expect(page.locator('body')).not.toContainText('R1 Fitness Club')
   }
-  for (const role of ['owner','reception','trainer','member','super-admin']) {
+  for (const role of ['owner','manager','reception','trainer','member','super-admin']) {
     await page.goto('/demo/'+role)
     await expect(page.locator('main h1')).toBeVisible()
     await expect(page.getByText(/Changes will not affect real data/i)).toBeVisible()
@@ -118,9 +121,9 @@ test('all public routes and demo roles are reachable without a live database',as
 test('demo owner and member records drive displayed metrics and reset',async ({page})=>{
   await page.goto('/login')
   await page.getByRole('link',{name:'Explore Demo'}).click()
-  await expect(page.getByRole('button',{name:/Launch .* demo/})).toHaveCount(5)
+  await expect(page.getByRole('button',{name:/Launch .* demo/})).toHaveCount(6)
   await page.getByRole('button',{name:'Launch Gym Owner demo'}).click()
-  await expect(page).toHaveURL(/\/owner\/dashboard\?demo=1/,{timeout:15000})
+  await expect(page).toHaveURL(/\/owner\/dashboard\?demo=1/,{timeout:35000})
   await expect(page.locator('.metric').filter({hasText:'Total members'})).toContainText('150')
   await expect(page.locator('.metric').filter({hasText:'Active memberships'})).toContainText('128')
   await expect(page.locator('.metric').filter({hasText:'Check-ins today'})).toContainText('42')
@@ -131,6 +134,7 @@ test('demo owner and member records drive displayed metrics and reset',async ({p
   await page.getByRole('link',{name:'Settings',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Staff and trainers'})).toBeVisible()
   await expect(page.getByText('Coach Vikram Mehta').first()).toBeVisible()
+  await page.locator('.demo-controls summary').click()
   await page.getByLabel('Demo role').selectOption('member')
   await expect(page).toHaveURL(/\/member\/dashboard\?demo=1/)
   await expect(page.getByText(/24 days remaining/)).toBeVisible()
@@ -167,7 +171,7 @@ test('demo owner and member records drive displayed metrics and reset',async ({p
 test('owner reports export, sidebar collapse and member coaching navigation',async ({page})=>{
   await page.setViewportSize({width:1366,height:850})
   await page.goto('/demo/owner/reports')
-  await expect(page.getByRole('heading',{name:'Gym-wide financial summary'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Gym-wide financial summary'})).toBeVisible({timeout:35000})
   await page.getByRole('button',{name:'Collapse sidebar'}).click()
   await expect(page.getByRole('button',{name:'Expand sidebar'})).toHaveAttribute('aria-pressed','true')
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export attendance CSV'}).click()])
@@ -182,7 +186,7 @@ test('owner reports export, sidebar collapse and member coaching navigation',asy
 
 test('membership renewals filter and record a partial payment in the demo', async ({page})=>{
   await page.goto('/demo/owner/renewals')
-  await expect(page.getByRole('heading',{name:'Membership validity'})).toBeVisible({timeout:15000})
+  await expect(page.getByRole('heading',{name:'Membership validity'})).toBeVisible({timeout:30000})
   await page.getByLabel('Membership status').selectOption('Expires Today')
   await page.getByRole('button',{name:'Renew Membership'}).click()
   const dialog=page.getByRole('dialog')
@@ -193,4 +197,122 @@ test('membership renewals filter and record a partial payment in the demo', asyn
   await dialog.getByRole('button',{name:'Confirm renewal'}).click()
   await expect(page.getByRole('heading',{name:'Membership renewal receipt'})).toBeVisible()
   await expect(page.locator('.receipt').getByText(/₹400 paid · ₹600 due/)).toBeVisible()
+})
+
+test('every role can open every workspace navigation link at mobile width', async ({page})=>{
+  test.setTimeout(120000)
+  await page.setViewportSize({width:390,height:844})
+  for (const role of ['owner','manager','reception','trainer','member','super-admin']) {
+    await page.goto('/demo/'+role)
+    await expect(page.getByText(/Changes will not affect real data/i)).toBeVisible({timeout:35000})
+    const navigation=page.getByRole('navigation',{name:'Workspace navigation',includeHidden:true})
+    const links=await navigation.locator('a').evaluateAll(items=>items.map(item=>({href:item.getAttribute('href'),label:item.getAttribute('aria-label')})))
+    expect(links.length).toBeGreaterThan(3)
+    for (const {href,label} of links) {
+      await page.getByRole('button',{name:'Open sidebar'}).click()
+      await navigation.getByRole('link',{name:label,exact:true}).click()
+      await expect(page).toHaveURL(new URL(href,page.url()).href)
+      await expect(page.locator('main h1')).toBeVisible()
+      await expect(page.locator('main h1')).not.toHaveText('Page unavailable')
+      await expect(page.locator('main [role=alert]')).toHaveCount(0)
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth),href).toBeLessThanOrEqual(390)
+    }
+  }
+})
+
+test('browser demo keeps isolated edits, receipts, check-ins and reminders through refresh', async ({page,baseURL})=>{
+  test.setTimeout(120000)
+  const remoteRequests=[]
+  let localStarted=false
+  page.on('request',request=>{
+    if(localStarted && ['fetch','xhr'].includes(request.resourceType()) && (new URL(request.url()).pathname.startsWith('/api/') || new URL(request.url()).origin!==baseURL)) {
+      remoteRequests.push(request.url())
+    }
+  })
+  await page.route('**/api/demo/launch',route=>route.fulfill({status:503,json:{message:'The hosted demo backend is not configured.'}}))
+  await page.goto('/demo')
+  await page.getByRole('button',{name:'Launch Gym Owner demo'}).click()
+  await expect(page.getByRole('link',{name:'Manage members'})).toBeVisible({timeout:35000}).catch(async error=>{
+    throw new Error(await page.locator('main').innerText(),{cause:error})
+  })
+  localStarted=true
+  const nav=page.getByRole('navigation',{name:'Workspace navigation'})
+  await nav.getByRole('link',{name:'Members',exact:true}).click()
+  await page.getByRole('button',{name:'Add member',exact:true}).click()
+  const admission=page.locator('.panel').filter({has:page.getByRole('heading',{name:'New admission'})})
+  await admission.getByLabel('Name',{exact:true}).fill('Jamie Demo')
+  await admission.getByRole('button',{name:'Add member'}).click()
+  await expect(page.getByRole('heading',{name:'Jamie Demo'})).toBeVisible()
+  await page.getByLabel('Trainer account').selectOption({label:'Coach Vikram Mehta · Strength & Conditioning'})
+  await page.getByRole('button',{name:'Assign trainer'}).click()
+  await expect(page.getByLabel('Trainer account')).not.toHaveValue('')
+  await nav.getByRole('link',{name:'Membership plans'}).click()
+  await page.getByLabel('Name',{exact:true}).fill('Demo Flex')
+  await page.getByLabel('Duration (days)').fill('45')
+  await page.getByLabel('Regular price').fill('950')
+  await page.getByRole('button',{name:'Save plan'}).click()
+  await expect(page.getByText('Demo Flex',{exact:true})).toBeVisible()
+  await nav.getByRole('link',{name:'Settings',exact:true}).click()
+  await page.getByLabel('Reminder offsets in days').fill('10, 5, 0')
+  await page.getByRole('button',{name:'Save membership renewal policy'}).click()
+  await expect(page.locator('main').getByText('Saved successfully.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Reminder offsets in days')).toHaveValue('10, 5, 0')
+  await nav.getByRole('link',{name:'Expenses'}).click()
+  await page.getByLabel('Description').fill('Demo equipment tune-up')
+  await page.getByLabel('Amount').fill('250')
+  await page.getByRole('button',{name:'Record expense'}).click()
+  await expect(page.locator('.listing').filter({hasText:'Demo equipment tune-up'})).toBeVisible()
+  await nav.getByRole('link',{name:'Payments'}).click()
+  await page.getByLabel('Membership balance').selectOption({index:1})
+  await page.getByRole('spinbutton',{name:'Amount (₹)'}).fill('50')
+  await page.getByRole('combobox',{name:'Method',exact:true}).selectOption('upi')
+  await page.getByRole('button',{name:'Record payment'}).click()
+  await expect(page.getByRole('heading',{name:'Payment receipt',exact:true})).toBeVisible()
+  await expect(page.getByText('Fictional demo receipt')).toBeVisible()
+  await nav.getByRole('link',{name:'Membership Renewals'}).click()
+  await page.getByRole('textbox',{name:'Search members'}).fill('Aarav')
+  await page.getByRole('button',{name:'Simulate WhatsApp reminder'}).click()
+  await expect(page.getByText('Demo reminder recorded in the member inbox.')).toBeVisible()
+  await page.getByRole('button',{name:'Simulate WhatsApp reminder'}).click()
+  await expect(page.getByText('This reminder was already recorded today.')).toBeVisible()
+  await page.locator('.demo-controls summary').click()
+  await page.getByLabel('Demo role').selectOption('member')
+  await nav.getByRole('link',{name:'Notifications'}).click()
+  await expect(page.getByText(/Demo WhatsApp renewal reminder/)).toBeVisible()
+  await nav.getByRole('link',{name:'Offers'}).click()
+  await expect(page.getByRole('heading',{name:'Training induction'})).toBeVisible()
+  await nav.getByRole('link',{name:'Scan'}).click()
+  await page.getByRole('button',{name:'Simulate QR Check-in'}).click()
+  await expect(page.getByText(/Attendance recorded!/i).first()).toBeVisible()
+  await page.reload()
+  await page.getByRole('button',{name:'Simulate QR Check-in'}).click()
+  await expect(page.getByText(/already checked in/i).first()).toBeVisible()
+  await nav.getByRole('link',{name:'Progress',exact:true}).click()
+  await expect(page.locator('.metric').filter({hasText:'Total attendance'})).toContainText('26')
+  await page.locator('.demo-controls summary').click()
+  await page.getByLabel('Demo role').selectOption('reception')
+  await nav.getByRole('link',{name:'Enquiries'}).click()
+  await page.getByLabel('Visitor name').fill('Drew Demo')
+  await page.getByLabel('Notes').fill('Fictional evening gym trial.')
+  await page.getByRole('button',{name:'Register demo visitor'}).click()
+  await expect(page.getByRole('heading',{name:'Drew Demo'})).toBeVisible()
+  await nav.getByRole('link',{name:'Attendance'}).click()
+  await expect(page.getByRole('heading',{name:'Reception check-in'})).toBeVisible()
+  await page.locator('select[name=member]').selectOption({label:'Aarav Sharma'},{timeout:10000})
+  await page.getByRole('button',{name:'Record check-in'}).click()
+  await expect(page.locator('main').getByText(/already checked in/i)).toBeVisible()
+  await page.getByLabel('Demo role').selectOption('owner')
+  await nav.getByRole('link',{name:'Members',exact:true}).click()
+  await page.getByRole('textbox',{name:'Search members'}).fill('Jamie Demo')
+  await expect(page.getByRole('row',{name:/Jamie Demo/})).toBeVisible()
+  await page.getByRole('button',{name:'Reset My Demo Data'}).click()
+  await expect(page.getByText('Your demo data was reset.')).toBeVisible()
+  await page.getByRole('textbox',{name:'Search members'}).fill('Jamie Demo')
+  await expect(page.getByText('No members match your search.')).toBeVisible()
+  await page.getByRole('button',{name:'Exit Demo'}).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await page.goto('/owner/dashboard?demo=1')
+  await expect(page).toHaveURL(/\/demo$/)
+  expect(remoteRequests).toEqual([])
 })

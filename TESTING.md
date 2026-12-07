@@ -13,3 +13,5 @@ The database suite applies the actual migrations to embedded PostgreSQL with a m
 Playwright uses an installed Chrome by default. Set `FITSTREAK_BROWSER=msedge` to use Edge. The browser suite checks responsive widths of 320, 375, 390, 768, 1024, 1440 and 1920 pixels across the landing page and sample dashboard screens. It tests search, role and gym switching, and the reception QR preview.
 
 Real Supabase email flows, hosted storage, mobile camera permissions, merchant webhooks, WhatsApp, and production backup restoration require their respective environments.
+
+Run `npx playwright test --workers=2` after building to check the demo through Vite preview. Set `FITSTREAK_STATIC=1` for the same suite against static `dist` with no demo API. Unset the variable before running the hosted suite again.

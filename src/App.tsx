@@ -71,7 +71,7 @@ function Auth({ mode, session }: { mode: 'login' | 'register' | 'forgot-password
           </ActionForm>
           <div className="auth-links">{mode === 'login' && <><Link to="/forgot-password">Forgot password?</Link>{invitation && next ? <Link to={'/register?' + new URLSearchParams({next})}>Create invited account</Link> : <Link to="/join">Apply for membership</Link>}</>}
             {mode !== 'login' && <Link to={'/login' + (next ? '?' + new URLSearchParams({ next }) : '')}>Sign in</Link>}</div>
-          {mode === 'login' && <div className="auth-demo-box"><div><b>Want to preview the Smart Gym dashboards?</b><small>Test Gym Owner, Receptionist, Member, Trainer, and Super Admin in an isolated sandbox.</small></div><Link className="button primary" to="/demo">Explore Demo</Link></div>}
+          {mode === 'login' && <div className="auth-demo-box"><div><b>Want to preview the Smart Gym dashboards?</b><small>Test Gym Owner, Gym Manager, Receptionist, Member, Trainer, and Super Admin in an isolated sandbox.</small></div><Link className="button primary" to="/demo">Explore Demo</Link></div>}
         </Panel></div>
       </div>
     </div>
@@ -126,6 +126,10 @@ function Join({ session, reload }: { session: Session | null; reload: () => Prom
 }
 export function App() {
   const route = useLocation()
+  const demoRoute = new URLSearchParams(route.search).get('demo')==='1'
+  const roleDashboard = /^\/([^/]+)\/dashboard(?:\/|$)/.exec(route.pathname)
+  const exploringDemo = /^\/demo(?:\/|$)/.test(route.pathname) ||
+    Boolean(demoRoute && roleDashboard && Object.hasOwn(roles,roleDashboard[1]))
   const [session, setSession] = useState<Session | null>(null)
   const [authReady, setAuthReady] = useState(!db)
   const [access, setAccess] = useState<Access[] | null>(null)
@@ -158,7 +162,7 @@ export function App() {
   }
   useEffect(() => {
     const client = db
-    if (!client || !userId) return
+    if (!client || !userId || exploringDemo) return
     let live = true
     Promise.all([client.from('gym_users').select('gym_id,role,gyms(*)').eq('user_id',userId).is('suspended_at',null), client.rpc('is_platform_admin')]).then(([affiliations, platform]) => {
       if (!live) return
@@ -166,7 +170,7 @@ export function App() {
       else { setAccess(affiliations.data as unknown as Access[]); setAdmin(Boolean(platform.data)); setError('') }
     })
     return () => { live = false }
-  }, [userId])
+  }, [userId, exploringDemo])
   const active = access?.find(a => a.gym_id === selected) ?? access?.find(a=>a.gyms.slug===brand.slug) ?? access?.[0]
   const activePath = active ? (active.role === 'owner' ? '/admin' : '/' + active.role) : admin ? '/platform-admin' : '/access-pending'
   const wrap = (component: React.ReactNode) => <ClubShell>{component}</ClubShell>
@@ -175,8 +179,7 @@ export function App() {
     access === null ? wrap(<p className="container notice">Loading workspaces…</p>) :
       (role === 'super-admin' ? !admin : active?.role !== role) ? <Navigate to={activePath} replace/> :
       <Workspace key={role + active?.gym_id} role={role} gym={active?.gyms ?? demoGyms[0]} access={access} session={session} onSelect={id => { localStorage.setItem('fitstreak-gym', id); setSelected(id) }} onLogout={async () => { await db?.auth.signOut(); setAccess(null); setAdmin(false); localStorage.removeItem('fitstreak-gym') }}/>)
-  const demoRoute = new URLSearchParams(route.search).get('demo')==='1'
-  return <>{offline && <div className="offline" role="status">Offline · Live attendance and payments require a connection.</div>}<ToastViewport/><Suspense fallback={<p className="container notice" role="status">Loading workspace…</p>}><Routes>
+  return <>{offline && !exploringDemo && <div className="offline" role="status">Offline · Live attendance and payments require a connection.</div>}<ToastViewport/><Suspense fallback={<p className="container notice" role="status">Loading workspace…</p>}><Routes>
     <Route path="/" element={wrap(<ClubHome/>)}/>
     <Route path="/about" element={wrap(<ClubAbout/>)}/>
     {(['facilities','training','trainers','gallery'] as const).map(kind=><Route key={kind} path={'/'+kind} element={wrap(<ClubPage title={collections[kind]}><ClubCollection key={kind} kind={kind}/></ClubPage>)}/>)}

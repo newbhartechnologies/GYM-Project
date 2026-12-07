@@ -3,6 +3,7 @@ import { ActionForm, Panel, SkeletonGrid } from './Public'
 import { collections, publicUrl, type Collection, type Content, type Entry } from './Club'
 import { field, localDay, message, money, paise, type Gym } from './model'
 import { useWorkspaceBackend } from './WorkspaceBackend'
+import { demoRequest } from './demoBackend'
 import { brand } from './brand'
 
 const settings = [
@@ -116,9 +117,7 @@ export function ClubInbox({gym,demo,kind,reload,plans}: {gym:Gym;demo:boolean;ki
   const confirmed=rows?.find((row):row is Admission=>row.id===confirmation && 'joining_date' in row && row.status==='approved')
   return <><Panel title={kind==='admissions'?'Online membership applications':'Website enquiries'}>
     {demo && kind==='enquiries' && <ActionForm label="Register demo visitor" success="Fictional enquiry recorded." submit={async v=>{
-      const response=await fetch('/api/demo/visitor',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:field(v,'name'),email:field(v,'email'),topic:field(v,'topic'),notes:field(v,'notes')})})
-      const result=await response.json()
-      if(!response.ok) throw new Error(result.message)
+      await demoRequest('visitor',{name:field(v,'name'),email:field(v,'email'),topic:field(v,'topic'),notes:field(v,'notes')})
       await refresh()
     }}><label>Visitor name<input name="name" required minLength={2} maxLength={100}/></label>
       <label>Fictional email<input name="email" type="email" defaultValue="visitor@example.test" required maxLength={254}/></label>
@@ -148,6 +147,26 @@ export function ClubInbox({gym,demo,kind,reload,plans}: {gym:Gym;demo:boolean;ki
 }
 
 type CampaignRow = {id:string;title:string;description:string;image:string|null;regular_price:number|null;offer_price:number|null;starts:string;ends:string;plan_id:string|null;terms:string;coupon:string;active:boolean;homepage:boolean}
+export function DemoOffers({gym}: {gym:Gym}) {
+  const {db}=useWorkspaceBackend()
+  const [rows,setRows]=useState<Pick<CampaignRow,'id'|'title'|'description'|'offer_price'|'ends'|'terms'>[]|null>(null)
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    let live=true
+    db?.from('club_campaigns').select('id,title,description,offer_price,ends,terms').eq('gym_id',gym.id).order('ends').then(result=>{
+      if(!live) return
+      if(result.error) setError(message(result.error))
+      else setRows(result.data)
+    })
+    return ()=>{live=false}
+  },[db,gym.id])
+  return <Panel title="Membership offers">
+    {error?<p className="notice error" role="alert">{error}</p>:!rows?<SkeletonGrid/>:rows.length?rows.map(row=><article key={row.id} className="nested">
+      <h3>{row.title}</h3><p>{row.description}</p>{row.offer_price!=null&&<p>{money(row.offer_price)}</p>}
+      <p>Available through {row.ends}</p>{row.terms&&<p>{row.terms}</p>}
+    </article>):<p>No active demo offers.</p>}
+  </Panel>
+}
 type PricingReference = {source:string;ended:string;details:Record<string,number|boolean>}
 const referenceLabels:Record<string,string>={
   monthly_paise:'Monthly',quarterly_paise:'Quarterly',half_yearly_paise:'Half-yearly',yearly_paise:'Yearly',couple_yearly_paise:'Couple yearly',

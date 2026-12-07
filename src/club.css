@@ -1139,11 +1139,6 @@
   flex: none;
 }
 .demo-controls {
-  position: fixed;
-  z-index: 25;
-  right: 1rem;
-  bottom: 1rem;
-  width: min(360px, calc(100% - 2rem));
   background: rgba(16, 16, 16, .96);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 92, 0, .5);
@@ -1255,7 +1250,6 @@
   .club-hero-3d-layer { width: 250px; height: 220px; top: -6%; right: -4%; opacity: .58; }
 }
 @media (max-width: 800px) {
-  .demo-controls { bottom: calc(4.25rem + env(safe-area-inset-bottom)); right: .6rem; }
   .demo-role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {

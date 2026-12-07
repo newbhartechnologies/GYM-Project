@@ -15,6 +15,7 @@ const Reports=lazy(()=>import('./Reports').then(module=>({default:module.Reports
 const AttendanceChart=lazy(()=>import('./AttendanceChart'))
 const ClubManagement=lazy(()=>import('./ClubAdmin').then(module=>({default:module.ClubManagement})))
 const ClubInbox=lazy(()=>import('./ClubAdmin').then(module=>({default:module.ClubInbox})))
+const DemoOffers=lazy(()=>import('./ClubAdmin').then(module=>({default:module.DemoOffers})))
 const CampaignManagement=lazy(()=>import('./ClubAdmin').then(module=>({default:module.CampaignManagement})))
 
 const links = {
@@ -134,6 +135,7 @@ export function Workspace({ role, gym, demo = false, session, access = [], onSel
       </header>
       <main className="work-main">
         {demo && <div className="notice demo-notice">DEMO MODE — You are exploring a sample gym. Changes will not affect real data.</div>}
+        {demoControls}
         <div className="work-heading"><div><span className="eyebrow">{role === 'super-admin' ? 'PLATFORM ADMINISTRATION' : gym.name}</span>
           <h1>{view === 'overview' ? role === 'member' ? `Welcome, ${data.members.find(m => m.id === memberId)?.name.split(' ')[0] ?? 'member'}` : role === 'owner' ? 'Gym overview' : roles[role] + ' overview' : title}</h1>
           <p>{view === 'overview' ? new Intl.DateTimeFormat('en-IN',{ dateStyle: 'full', timeZone: gym.timezone }).format(new Date()) : ''}</p></div>
@@ -148,7 +150,7 @@ export function Workspace({ role, gym, demo = false, session, access = [], onSel
           view === 'website' ? <Suspense fallback={<SkeletonGrid/>}><ClubManagement gym={gym} demo={demo}/></Suspense> :
           view === 'reports' || view === 'audit' ? <Suspense fallback={<SkeletonGrid/>}><Reports key={view} {...context} view={view}/></Suspense> :
           view === 'renewals' ? <RenewalCenter {...context}/> :
-          view === 'offers' ? role==='owner'?<Suspense fallback={<SkeletonGrid/>}><CampaignManagement gym={gym} demo={demo} plans={data.plans}/></Suspense>:<Panel title="Membership offers"><Link className="button primary" to="/offers">View current offers <ChevronRight size={16}/></Link></Panel> :
+          view === 'offers' ? role==='owner'?<Suspense fallback={<SkeletonGrid/>}><CampaignManagement gym={gym} demo={demo} plans={data.plans}/></Suspense>:demo?<Suspense fallback={<SkeletonGrid/>}><DemoOffers gym={gym}/></Suspense>:<Panel title="Membership offers"><Link className="button primary" to="/offers">View current offers <ChevronRight size={16}/></Link></Panel> :
           view === 'admissions' || view === 'enquiries' ? <Suspense fallback={<SkeletonGrid/>}><ClubInbox key={view} gym={gym} demo={demo} kind={view} reload={reload} plans={data.plans}/></Suspense> :
           ['attendance','qr','history','scan','progress'].includes(view) ? <Attendance {...context} view={view}/> :
           ['plans','payments','expenses'].includes(view) ? <Finance {...context} view={view}/> :
@@ -167,7 +169,7 @@ export function Workspace({ role, gym, demo = false, session, access = [], onSel
           })()}
       </main>
       <nav className="bottom-nav" aria-label="Mobile shortcuts">{mobile.map(k => { const [label, Icon] = links[k]; return <NavLink end={k === 'overview'} key={k} to={href(k)}><Icon size={19}/><span>{role === 'member' && k === 'overview' ? 'Home' : label}</span></NavLink> })}</nav>
-    </div>{demoControls}
+    </div>
   </div>
 }
 function Overview({ data, role, today, gym, href }: Context & { today: string; href: (view: View) => string }) {
@@ -272,6 +274,19 @@ function SettingsView({ gym, demo, data, reload, staffProfiles }: Context) {
   const {db,rpc}=useWorkspaceBackend()
   const [invite,setInvite] = useState('')
   const [branchId,setBranchId]=useState('')
+  const [demoPolicy,setDemoPolicy]=useState<Gym|null>(null)
+  const policy=demo?demoPolicy:gym
+  const [policyError,setPolicyError]=useState('')
+  useEffect(()=>{
+    if(!demo || !db) return
+    let active=true
+    db.from('gyms').select('id,name,slug,timezone,renewal_offsets,renewal_whatsapp_template,block_expired_attendance').eq('id',gym.id).single().then(result=>{
+      if(!active) return
+      if(result.error) setPolicyError(message(result.error))
+      else setDemoPolicy(result.data)
+    })
+    return ()=>{active=false}
+  },[db,demo,gym.id])
   const branch=data.branches.find(item=>item.id===branchId)
   return <div className="dashboard-grid"><Panel title="Gym operations"><p>Timezone · {gym.timezone}</p><p>Branches · {data.branches.map(b => b.name).join(', ') || 'None'}</p>
     {!demo && <><p>Joining page</p><Link to={'/join/' + gym.slug}>{location.origin}/join/{gym.slug}</Link></>}
@@ -283,11 +298,12 @@ function SettingsView({ gym, demo, data, reload, staffProfiles }: Context) {
     }}><label>Branch name<input name="name" defaultValue={branch.name} minLength={2} maxLength={100} required/></label>
       <label>Address<input name="address" maxLength={300} defaultValue={branch.address}/></label><label>Phone<input name="phone" type="tel" maxLength={30} defaultValue={branch.phone}/></label>
       <label>Opens<input name="opens" type="time" defaultValue={branch.opens?.slice(0,5)}/></label><label>Closes<input name="closes" type="time" defaultValue={branch.closes?.slice(0,5)}/></label></ActionForm>}
-    {<ActionForm label="Save membership renewal policy" submit={v => rpc('configure_renewal_policy',{g:gym.id,offsets:field(v,'offsets').split(',').map(s=>s.trim()).filter(Boolean).map(Number),template:field(v,'template'),block_expired:v.has('block')})}>
-      <label>Reminder offsets in days<input name="offsets" defaultValue={(gym.renewal_offsets??[7,3,1,0,-3]).join(', ')}/></label><p>Use positive days before expiry, 0 on the expiry date and negative days after expiry.</p>
-      <label>WhatsApp message template<textarea name="template" required minLength={5} maxLength={1200} defaultValue={gym.renewal_whatsapp_template||'Hello [Member Name], your membership at [Gym Name] expires on [Expiry Date].'}/></label>
-      <label className="checkbox"><input type="checkbox" name="block" defaultChecked={gym.block_expired_attendance!==false}/> Block check-in after membership expiry</label>
-    </ActionForm>}
+    {policyError?<p className="notice error" role="alert">{policyError}</p>:!policy?<p role="status">Loading renewal settings…</p>:
+      <ActionForm label="Save membership renewal policy" submit={v => rpc('configure_renewal_policy',{g:gym.id,offsets:field(v,'offsets').split(',').map(s=>s.trim()).filter(Boolean).map(Number),template:field(v,'template'),block_expired:v.has('block')})}>
+        <label>Reminder offsets in days<input name="offsets" defaultValue={(policy.renewal_offsets??[7,3,1,0,-3]).join(', ')}/></label><p>Use positive days before expiry, 0 on the expiry date and negative days after expiry.</p>
+        <label>WhatsApp message template<textarea name="template" required minLength={5} maxLength={1200} defaultValue={policy.renewal_whatsapp_template||'Hello [Member Name], your membership at [Gym Name] expires on [Expiry Date].'}/></label>
+        <label className="checkbox"><input type="checkbox" name="block" defaultChecked={policy.block_expired_attendance!==false}/> Block check-in after membership expiry</label>
+      </ActionForm>}
     {<ActionForm label="Add gym closure" submit={async v => {
       const { error } = await db!.from('gym_holidays').insert({ gym_id:gym.id, starts:field(v,'starts'), ends:field(v,'ends'), reason:field(v,'reason') })
       if(error) throw error
@@ -299,13 +315,13 @@ function SettingsView({ gym, demo, data, reload, staffProfiles }: Context) {
       pushToast('Demo closure removed.','info');await reload()
     }}><Trash2 size={15}/></button>}</div>)}</Panel>
     {demo ? <Panel title="Staff and trainers"><p>Fictional staff and trainers in this sample gym. Real invitation emails and WhatsApp alerts are disabled in demo mode.</p>
-      {data.gym_users.filter(u=>['owner','reception','trainer'].includes(u.role)).map(staff=>{
+      {data.gym_users.filter(u=>['owner','manager','reception','trainer'].includes(u.role)).map(staff=>{
         const profile=staffProfiles.find(s=>s.user_id===staff.user_id)
         const assigned=staff.role==='trainer'?data.members.filter(m=>m.trainer_id===staff.user_id).length:0
         return <article className="nested" key={staff.user_id+String(staff.suspended_at)}>
           <div className="actions"><b>{profile?.name ?? roles[staff.role]}</b><span className={`status ${staff.suspended_at?'suspended':'active'}`}>{staff.suspended_at?'Suspended':'Active'}</span></div>
           <p>{roles[staff.role]}{profile?.specialty?` · ${profile.specialty}`:''}{staff.role==='trainer'?` · ${assigned} assigned members`:''}</p>
-          {['reception','trainer'].includes(staff.role) && <ActionForm label={staff.suspended_at?'Restore staff access':'Suspend staff access'} submit={async()=>{
+          {['manager','reception','trainer'].includes(staff.role) && <ActionForm label={staff.suspended_at?'Restore staff access':'Suspend staff access'} submit={async()=>{
             await rpc('set_staff_suspension',{g:gym.id,staff:staff.user_id,suspend:!staff.suspended_at});await reload()
           }}><label className="checkbox"><input type="checkbox" required/> Confirm access change for {profile?.name ?? roles[staff.role]}</label></ActionForm>}
         </article>

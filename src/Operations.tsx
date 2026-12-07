@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import { ActionForm, Panel, pushToast } from './Public'
 import { balance, field, initials, localDay, message, milestones, money, paise, shiftDay, type Member, type Stats } from './model'
 import { useWorkspaceBackend } from './WorkspaceBackend'
+import { demoRequest } from './demoBackend'
 import { Link, useLocation } from 'react-router-dom'
 import { AchievementGrid, SearchBox, Table, type Context } from './Workspace'
 import { ClubMark } from './Club'
@@ -210,10 +211,7 @@ export function Attendance({ data,gym,role,demo,reload,memberId,view }: Context 
   if (view === 'scan') return <Panel title="Scan the reception QR">
     {renewalNeeded&&role==='member'&&<Link className="button secondary" to={pathname.startsWith('/demo/')?'/demo/member/renewals?gym='+gym.slug:demo?'/member/dashboard/renewals?demo=1':'/member/renewals'}>Request Renewal</Link>}
     {demo && <ActionForm label="Simulate QR Check-in" success="" submit={async()=>{
-      const response=await fetch('/api/demo/simulate-qr',{method:'POST'})
-      const data=await response.json()
-      if(!response.ok) throw new Error(data.message)
-      await showCheckIn(data)
+      await showCheckIn(await demoRequest<Stats>('simulate-qr',{}))
     }}><p>Generate a short-lived reception QR in your demo gym and submit it through the attendance validator.</p></ActionForm>}
     <>
       <button className="button secondary" onClick={() => setScan(!scan)}><QrCode size={18}/>{scan ? 'Close camera' : 'Open camera'}</button>

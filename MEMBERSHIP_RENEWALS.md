@@ -14,13 +14,19 @@ Expired membership check-in is blocked by default. The owner can change the poli
 
 ## Demo environment
 
-Open `/demo` or use Explore Demo on the sign-in page. The five role launches use a server-issued, role-bound cookie. Each visitor receives a disposable embedded PostgreSQL database built from the same migrations. Switching role or gym rotates the cookie. Reset restores the seed and Exit discards the visitor database. Sessions expire after 20 minutes of inactivity or two hours. Demo traffic never uses the live Supabase client, production storage, or external delivery services. Members can simulate a reception QR through the shared attendance transaction.
+Open `/demo` or use Explore Demo from the sign-in page. Gym Owner, Gym Manager, Receptionist, Trainer, Member and Super Admin launch without credentials. Both backends use the same migrations, fictional seed, and role permissions. Payments, QR check-ins, and WhatsApp reminders use demo records. The reminder simulation writes an in-app message. It does not contact any delivery service.
 
-Local development and built Vite preview include the demo backend. For hosted use, start the separate Node service with `npm run demo:server`, set `DEMO_PUBLIC_ORIGIN` to the exact HTTPS application origin, and proxy `/api/demo/*` to the service on that same origin. Run the service without production Supabase or messaging credentials. The service is in memory, so use a single instance or route each session to the originating instance. Static hosting alone cannot run the demo backend.
+Vite development and built Vite preview include the hosted service locally. The optional hosted backend issues a same-origin demo cookie and keeps a separate in-memory database per visitor. Switching roles or gyms rotates the cookie. Hosted sessions expire after 20 minutes idle or two hours and hosted Exit discards the visitor database.
+
+If the API is missing, unreachable, returns a server error or serves a static HTML route, launching a role starts the browser demo. It stores fictional changes for this site in IndexedDB and keeps the selected role in the current tab across refreshes. Reset restores both gyms to the original sample records. Exit clears the selected role and leaves the browser's fictional records available for the next launch. When a hosted session stops responding, open Demo controls and choose Use Browser Demo. Hosted changes and browser changes are stored separately.
+
+Serve the production build over HTTPS or use localhost. Browser mode uses IndexedDB, Web Locks and WebAssembly. The database assets load when the browser demo starts.
 
 ### Vercel
 
 Deploy the repository root with the Vite preset. The included Vercel function forwards `/api/demo/*` to the persistent demo service and preserves the browser's same-origin demo session cookie. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
+
+Use one long-running Node instance, or route each demo cookie to the instance that issued it. Each website origin, including a preview origin, needs a matching `DEMO_PUBLIC_ORIGIN` to use hosted mode.
 
 1. Run `npm ci --omit=dev` and `npm run demo:server` on an always-running Node host that exposes HTTPS. Set `DEMO_HOST=0.0.0.0` if your host requires it and set `DEMO_PUBLIC_ORIGIN` to the Vercel site origin or custom domain without a trailing slash.
 2. Set the server-only Vercel environment variable `DEMO_BACKEND_URL` to the Node service HTTPS origin. Use the backend domain alone, with no `/api/demo` suffix. Redeploy the Vercel project after setting it.

@@ -1,10 +1,6 @@
-import { randomUUID } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
-import { readFile, readdir } from 'node:fs/promises'
-
-const migrations = new URL('../supabase/migrations/', import.meta.url)
 const dates = (day, delta) => new Date(Date.parse(day + 'T00:00:00Z') + delta * 86400000).toISOString().slice(0, 10)
-const roles = ['owner','reception','trainer','member']
+const roles = ['owner','manager','reception','trainer','member']
 
 async function insert(tx, table, keys, rows) {
   if (!rows.length) return
@@ -13,7 +9,7 @@ async function insert(tx, table, keys, rows) {
   await tx.query(`insert into ${table}(${keys.join(',')}) values ${slots.join(',')}`, values)
 }
 
-export async function makeTemplate() {
+export async function makeTemplate(migrations,randomUUID) {
   const engine = await PGlite.create()
   try {
     await engine.exec(`
@@ -24,9 +20,7 @@ export async function makeTemplate() {
         $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;
     `)
-    for (const file of (await readdir(migrations)).filter(name=>name.endsWith('.sql')).sort()) {
-      await engine.exec(await readFile(new URL(file,migrations),'utf8'))
-    }
+    for (const migration of migrations) await engine.exec(migration)
     await engine.exec(`
       grant update,delete on public.coaching_plans to authenticated;
       create policy demo_coaching_edit on public.coaching_plans for update to authenticated
@@ -38,6 +32,9 @@ export async function makeTemplate() {
       create policy demo_expenses_delete on public.expenses for delete to authenticated using (public.gym_role(gym_id)='owner');
       create policy demo_holidays_delete on public.gym_holidays for delete to authenticated using (public.gym_role(gym_id)='owner');
       create policy demo_platform_branches on public.branches for select to authenticated using (public.is_platform_admin());
+      create policy demo_member_offers on public.club_campaigns for select to authenticated
+        using (public.gym_role(gym_id)='member' and active and
+          (select (now() at time zone g.timezone)::date from public.gyms g where g.id=gym_id) between starts and ends);
       create table public.demo_staff_profiles (
         gym_id uuid not null references public.gyms,
         user_id uuid not null references auth.users,
@@ -136,8 +133,8 @@ export async function makeTemplate() {
         await tx.query("insert into saas_subscriptions(gym_id,plan,status,member_limit) values($1,$2,$3,300)",[id,key==='demo-iron'?'Business':'Pro',key==='demo-iron'?'active':'trial'])
         await insert(tx,'gym_users',['gym_id','user_id','role'],roles.map(role=>[id,users[role],role]))
         const staffProfiles=key==='demo-iron'
-          ? [[id,users.owner,'owner','Rajesh Verma','Gym Owner & Operations'],[id,users.reception,'reception','Priya Nair','Front Desk Coordinator'],[id,users.trainer,'trainer','Coach Vikram Mehta','Strength & Conditioning']]
-          : [[id,users.owner,'owner','Karan Malhotra','Club Director'],[id,users.reception,'reception','Sneha Kulkarni','Member Services'],[id,users.trainer,'trainer','Coach Arjun Rao','Functional Training']]
+          ? [[id,users.owner,'owner','Rajesh Verma','Gym Owner & Operations'],[id,users.manager,'manager','Neha Desai','Gym Operations'],[id,users.reception,'reception','Priya Nair','Front Desk Coordinator'],[id,users.trainer,'trainer','Coach Vikram Mehta','Strength & Conditioning']]
+          : [[id,users.owner,'owner','Karan Malhotra','Club Director'],[id,users.manager,'manager','Dev Shah','Gym Operations'],[id,users.reception,'reception','Sneha Kulkarni','Member Services'],[id,users.trainer,'trainer','Coach Arjun Rao','Functional Training']]
         await insert(tx,'demo_staff_profiles',['gym_id','user_id','role','name','specialty'],staffProfiles)
         const branch=randomUUID(), second=randomUUID()
         await insert(tx,'branches',['id','gym_id','name'],[[branch,id,'Main Branch'],[second,id,'Annex']])
@@ -225,6 +222,7 @@ export async function makeTemplate() {
         await tx.query("insert into support_tickets(gym_id,subject,message) values($1,'Sample QR printer setup','Please share the reception display setup instructions.')",[id])
         gyms.push({id,slug,name,timezone,key,users,member,branch})
       }
+      await tx.exec('select public.enqueue_renewal_reminders()')
     })
     const tables={}
     const {rows}=await engine.query("select table_name,column_name from information_schema.columns where table_schema='public'")

@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The public site and role previews at `/demo` work without a live database. The preview gyms are fictional and use separate in-memory records. The public site reads published content, plans and campaigns from the dedicated Transformation workspace.
+Open the local URL printed by Vite. The public site and role previews at `/demo` work without a live database. The demo uses fictional gyms and works on static deployments without a backend. Browser demo changes persist in IndexedDB and can be reset from Demo controls. The public site reads published content, plans and campaigns from the dedicated Transformation workspace.
 
 ## Connect a real workspace
 

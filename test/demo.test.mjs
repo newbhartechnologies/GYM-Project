@@ -50,7 +50,7 @@ test('demo visitor isolation, role revocation, simultaneous scans and reset', as
   const feedbackRows=(await first.call('rest/v1/demo_member_feedback')).data
   assert.equal(feedbackRows.length,3)
   await first.call('launch',{role:'member'})
-  assert.equal((await first.call('rest/v1/demo_staff_profiles')).data.length,3)
+  assert.equal((await first.call('rest/v1/demo_staff_profiles')).data.length,4)
   assert.equal((await first.call('rest/v1/demo_member_feedback',{gym_id:group,member_id:member.memberId,category:'workout',rating:5,message:'Great demo workout cues!'})).status,201)
   assert.equal((await first.call('rest/v1/rpc/toggle_demo_feature',{feature:'qr_attendance',is_enabled:false})).status,403)
   await first.call('launch',{role:'reception'})

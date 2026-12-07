@@ -2,7 +2,8 @@ import { createServer } from 'node:http'
 import { createDemoServer } from './server.mjs'
 
 const origin=process.env.DEMO_PUBLIC_ORIGIN
-if(!origin || !/^https?:\/\/[^/]+$/.test(origin)) {
+const publicUrl=origin ? URL.parse(origin) : null
+if(!publicUrl || !['http:','https:'].includes(publicUrl.protocol) || publicUrl.origin!==origin) {
   throw new Error('Set DEMO_PUBLIC_ORIGIN to the exact website origin, without a trailing slash.')
 }
 const demo=createDemoServer({origin})

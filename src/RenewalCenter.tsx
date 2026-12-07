@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { CalendarDays, MessageCircle, Receipt, X } from 'lucide-react'
-import { ActionForm, Panel } from './Public'
+import { ActionForm, Panel, pushToast } from './Public'
 import { Renewals } from './Operations'
 import { balance, downloadReport, field, initials, localDay, money, paise, shiftDay, type Member, type Term } from './model'
 import { useWorkspaceBackend } from './WorkspaceBackend'
 import { Table, type Context } from './Workspace'
 import './renewals.css'
+import { demoRequest } from './demoBackend'
 
 type Validity='Active'|'Expiring Soon'|'Expires Today'|'Expired'|'Suspended'|'Scheduled'|'No membership'|'Archived'
 const dayDiff=(from:string,to:string)=>Math.round((Date.parse(to)-Date.parse(from))/86400000)
@@ -95,6 +96,11 @@ export function RenewalCenter(props:Context) {
           <td>{row.plan?.name??'—'}<br/>{row.term?.ends??'—'}</td><td><span className={'renewal-badge '+style(row.validity)}>{row.validity}</span>{row.days!==null&&row.days>=0&&<small> · {row.days} days</small>}</td>
           <td>{money(row.due)}<br/><small>{row.paymentStatus}</small></td><td><div className="actions">
             {row.member.status==='active'&&<button className="button primary" onClick={()=>setChosen(row.member.id)}>Renew Membership</button>}
+            {props.demo&&row.term&&<ActionForm label="Simulate WhatsApp reminder" success="" submit={async()=>{
+              const result=await demoRequest<{recorded:boolean}>('simulate-reminder',{term:row.term!.id})
+              pushToast(result.recorded?'Demo reminder recorded in the member inbox.':'This reminder was already recorded today.','info')
+              await props.reload()
+            }}><></></ActionForm>}
             {link&&<a className="button secondary" href={link} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Send WhatsApp Reminder</a>}
           </div></td></tr>
       })}</Table>:<p>No member records match these filters.</p>}</Panel>
