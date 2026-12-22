@@ -2,8 +2,13 @@ import { PGlite } from '@electric-sql/pglite'
 import { demoError, publicIdentity, reject, runAction, selectRole } from '../demo/actions.mjs'
 import { makeTemplate } from '../demo/seed.mjs'
 
-const migrations = import.meta.glob('../supabase/migrations/*.sql', { eager: true, query: '?raw', import: 'default' })
 const databaseName = 'fitstreak-fictional-demo-v1'
+async function loadMigrations() {
+  const response = await fetch('/api/demo-migrations')
+  if (!response.ok) throw new Error('Failed to load demo database migrations.')
+  const data = await response.json()
+  return data.migrations
+}
 let storage
 let group
 let queue = Promise.resolve()
@@ -38,7 +43,8 @@ async function withWorkspace(action) {
       if (!group || group.version !== version) {
         let saved = await snapshot()
         if (!saved) {
-          const template = await makeTemplate(Object.keys(migrations).sort().map(key => migrations[key]), () => crypto.randomUUID())
+          const migrationSql = await loadMigrations()
+          const template = await makeTemplate(migrationSql, () => crypto.randomUUID())
           saved = { template, version: crypto.randomUUID() }
           await snapshot(saved)
         }

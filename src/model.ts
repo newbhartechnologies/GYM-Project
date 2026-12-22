@@ -1,8 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient } from '@/lib/supabase/client'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY
-export const db = url && key ? createClient(url, key) : null
+export const db = createClient()
 export type Role = 'owner' | 'manager' | 'reception' | 'trainer' | 'member' | 'super-admin'
 export type Gym = { id: string; name: string; slug: string; timezone: string; rest_days?: number[]; reminder_days?: number; renewal_offsets?:number[]; renewal_whatsapp_template?:string; block_expired_attendance?:boolean }
 export type Access = { gym_id: string; role: Role; gyms: Gym }

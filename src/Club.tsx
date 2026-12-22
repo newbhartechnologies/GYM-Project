@@ -150,10 +150,10 @@ export function ClubShell({ children }: { children: ReactNode }) {
     meta('og:title', title)
     meta('og:description', description)
     const image = publicUrl(site.content.ogImage || site.content.heroImage)
-    meta('og:image', image || new URL('/transformation-social.png', import.meta.env.VITE_APP_URL || location.origin).href)
+    meta('og:image', image || new URL('/transformation-social.png', process.env.NEXT_PUBLIC_APP_URL || location.origin).href)
     const canonical = document.querySelector<HTMLLinkElement>('link[rel=canonical]') ?? document.head.appendChild(document.createElement('link'))
     canonical.rel = 'canonical'
-    canonical.href = new URL(pathname, import.meta.env.VITE_APP_URL || location.origin).href
+    canonical.href = new URL(pathname, process.env.NEXT_PUBLIC_APP_URL || location.origin).href
     const structured = document.querySelector<HTMLScriptElement>('#club-local-business') ?? document.head.appendChild(document.createElement('script'))
     structured.id = 'club-local-business'
     structured.type = 'application/ld+json'
