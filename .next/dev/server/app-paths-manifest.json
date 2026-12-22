@@ -1,4 +1,0 @@
-{
-  "/[[...slug]]/page": "app/[[...slug]]/page.js",
-  "/api/demo-migrations/route": "app/api/demo-migrations/route.js"
-}
